@@ -1,0 +1,29 @@
+{
+  "mode": "isolated-synthetic-poc",
+  "detected": true,
+  "repaired": true,
+  "verified": true,
+  "source_sha256": "444f9a2ea9eb31f9a6d659e08ad077d8dff7acb839272e1afe7d39596b078d18",
+  "repaired_sha256": "178bd7daa29959f892c68b8cd0dba6dd348948ce77aa27e378eb480ee4deacc0",
+  "expected_secret_description": "Two synthetic lines; the literal value is intentionally not emitted.",
+  "checks": [
+    "Verified the synthetic default alias selects the uppercase-K binary placeholder.",
+    "Shared diagnostic engine detected malformed secret continuation at fixture line 11.",
+    "Confirmed the default alias and differently-cased sibling are distinct Linux filenames.",
+    "Wrote repaired output to a separate 0600 file; source fixture was not overwritten.",
+    "Verified the alias and encrypted-keyring placeholder remained byte-for-byte unchanged.",
+    "Verified the shared diagnostic engine reports no remaining malformed key-file lines.",
+    "Verified the synthetic secret round-trips byte-for-byte with Stufy's fixture decoder after writing GLib-style escapes."
+  ],
+  "simulated_findings": [
+    "Default alias selects a separate encrypted keyring placeholder (no decryption attempted).",
+    "A differently-cased plaintext keyring sibling contains a raw continuation after secret=.",
+    "The PoC models a PAM no-login-password signal separately; it does not claim the malformed sibling caused the PAM unlock failure."
+  ],
+  "safety": [
+    "No real keyring directory was read.",
+    "No user credentials or tokens were used.",
+    "The original synthetic fixture was preserved; repair was written to a separate output file.",
+    "The encrypted-keyring placeholder and default alias were not modified."
+  ]
+}

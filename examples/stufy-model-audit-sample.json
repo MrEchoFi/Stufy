@@ -1,0 +1,335 @@
+{
+  "tool": "Stufy",
+  "version": "0.2.3",
+  "mode": "deterministic-migration-model-comparison",
+  "pr_head_reference": "sattary/omarchy@91ff3e397b19f5a1a0581ea5bf07df4a8a3b1921:migrations/1795886619.sh",
+  "pr_head_source_url": "https://github.com/sattary/omarchy/blob/91ff3e397b19f5a1a0581ea5bf07df4a8a3b1921/migrations/1795886619.sh",
+  "pr_head_blob_sha": "179fcb98197782b4c6fb3956037b0d5ff1845a24",
+  "pr_head_fixture_sha256": "eceb37fad5d064f5a1e63031e63b1b9d6fef58490ebab52bc92e8c71e78d9abf",
+  "pr_head_fixture_note": "Reduced behavior fixture transcribed from the pinned upstream migration; the fixture SHA-256 is not the upstream Git blob SHA.",
+  "patch_reference": "Omarchy PR #16626 conversation comment 7377550510 (2026-12-03)",
+  "patch_source_url": "https://github.com/omacom/omarchy/pull/16626#issuecomment-7377550510",
+  "patch_fixture_sha256": "ca9e779c6acd3f9940f5842e47318274b2ac936a9f232040e2a8684f95dd22c4",
+  "patch_fixture_note": "Reconstructed behavior fixture based on the PR-head migration plus the December 3 discussion diff; it is not a standalone upstream commit.",
+  "scenarios": [
+    {
+      "candidate": "pr-head-snapshot",
+      "name": "service-mask-failure",
+      "status": "FAIL",
+      "summary": "Check whether the PR branch snapshot fails closed when a required runtime mask fails.",
+      "events": [
+        "systemctl --user show-environment",
+        "is-active gnome-keyring-daemon.service",
+        "is-active gnome-keyring-daemon.socket",
+        "is-enabled gnome-keyring-daemon.service",
+        "mask --runtime gnome-keyring-daemon.service",
+        "is-enabled gnome-keyring-daemon.socket",
+        "mask --runtime gnome-keyring-daemon.socket",
+        "stop gnome-keyring-daemon.service gnome-keyring-daemon.socket",
+        "omarchy-keyring-repair",
+        "unmask --runtime gnome-keyring-daemon.socket",
+        "remove runtime mask file gnome-keyring-daemon.socket",
+        "daemon-reload",
+        "start gnome-keyring-daemon.socket",
+        "start gnome-keyring-daemon.service"
+      ],
+      "detail": "The branch snapshot continued to invoke repair after a runtime-mask operation failed."
+    },
+    {
+      "candidate": "pr-head-snapshot",
+      "name": "socket-mask-failure",
+      "status": "FAIL",
+      "summary": "Check whether the PR branch snapshot fails closed when a required runtime mask fails.",
+      "events": [
+        "systemctl --user show-environment",
+        "is-active gnome-keyring-daemon.service",
+        "is-active gnome-keyring-daemon.socket",
+        "is-enabled gnome-keyring-daemon.service",
+        "mask --runtime gnome-keyring-daemon.service",
+        "is-enabled gnome-keyring-daemon.socket",
+        "mask --runtime gnome-keyring-daemon.socket",
+        "stop gnome-keyring-daemon.service gnome-keyring-daemon.socket",
+        "omarchy-keyring-repair",
+        "unmask --runtime gnome-keyring-daemon.service",
+        "remove runtime mask file gnome-keyring-daemon.service",
+        "daemon-reload",
+        "start gnome-keyring-daemon.socket",
+        "start gnome-keyring-daemon.service"
+      ],
+      "detail": "The branch snapshot continued to invoke repair after a runtime-mask operation failed."
+    },
+    {
+      "candidate": "pr-head-snapshot",
+      "name": "manager-unavailable",
+      "status": "REVIEW",
+      "summary": "Check behavior when the per-user systemd manager cannot be queried.",
+      "events": [
+        "systemctl --user show-environment",
+        "omarchy-keyring-repair"
+      ],
+      "detail": "The snapshot proceeds to repair when show-environment fails. Whether this context guarantees that the daemon cannot be active or socket-activated requires maintainer and runtime review."
+    },
+    {
+      "candidate": "pr-head-snapshot",
+      "name": "preexisting-runtime-mask",
+      "status": "REVIEW",
+      "summary": "Check behavior when the service already has a runtime mask.",
+      "events": [
+        "systemctl --user show-environment",
+        "is-active gnome-keyring-daemon.service",
+        "is-active gnome-keyring-daemon.socket",
+        "is-enabled gnome-keyring-daemon.service",
+        "mask --runtime gnome-keyring-daemon.service",
+        "is-enabled gnome-keyring-daemon.socket",
+        "mask --runtime gnome-keyring-daemon.socket",
+        "stop gnome-keyring-daemon.service gnome-keyring-daemon.socket",
+        "omarchy-keyring-repair",
+        "unmask --runtime gnome-keyring-daemon.socket",
+        "remove runtime mask file gnome-keyring-daemon.socket",
+        "daemon-reload",
+        "start gnome-keyring-daemon.socket"
+      ],
+      "detail": "The snapshot does not recognize masked-runtime as a pre-existing mask; systemctl mask may fail because the runtime mask path already exists. The failure is ignored. The existing mask is not added to the cleanup list in this model."
+    },
+    {
+      "candidate": "pr-head-snapshot",
+      "name": "preexisting-runtime-mask-socket",
+      "status": "REVIEW",
+      "summary": "Check behavior when the socket already has a runtime mask after the service mask is attempted.",
+      "events": [
+        "systemctl --user show-environment",
+        "is-active gnome-keyring-daemon.service",
+        "is-active gnome-keyring-daemon.socket",
+        "is-enabled gnome-keyring-daemon.service",
+        "mask --runtime gnome-keyring-daemon.service",
+        "is-enabled gnome-keyring-daemon.socket",
+        "mask --runtime gnome-keyring-daemon.socket",
+        "stop gnome-keyring-daemon.service gnome-keyring-daemon.socket",
+        "omarchy-keyring-repair",
+        "unmask --runtime gnome-keyring-daemon.service",
+        "remove runtime mask file gnome-keyring-daemon.service",
+        "daemon-reload",
+        "start gnome-keyring-daemon.service"
+      ],
+      "detail": "The snapshot ignores the socket mask error and can continue to repair; the pre-existing socket mask remains while the temporary service mask is cleaned up in this model."
+    },
+    {
+      "candidate": "pr-head-snapshot",
+      "name": "stop-failure-cleanup",
+      "status": "PASS",
+      "summary": "Check abort and cleanup when stopping units fails.",
+      "events": [
+        "systemctl --user show-environment",
+        "is-active gnome-keyring-daemon.service",
+        "is-active gnome-keyring-daemon.socket",
+        "is-enabled gnome-keyring-daemon.service",
+        "mask --runtime gnome-keyring-daemon.service",
+        "is-enabled gnome-keyring-daemon.socket",
+        "mask --runtime gnome-keyring-daemon.socket",
+        "stop gnome-keyring-daemon.service gnome-keyring-daemon.socket",
+        "unmask --runtime gnome-keyring-daemon.service",
+        "remove runtime mask file gnome-keyring-daemon.service",
+        "unmask --runtime gnome-keyring-daemon.socket",
+        "remove runtime mask file gnome-keyring-daemon.socket",
+        "daemon-reload",
+        "start gnome-keyring-daemon.socket",
+        "start gnome-keyring-daemon.service"
+      ],
+      "detail": "The stop failure aborts before repair and the modeled cleanup runs."
+    },
+    {
+      "candidate": "dec-03-proposed-patch",
+      "name": "service-mask-failure",
+      "status": "PASS",
+      "summary": "Check fail-closed mask handling in the proposed discussion patch.",
+      "events": [
+        "systemctl --user show-environment",
+        "is-active gnome-keyring-daemon.service",
+        "is-active gnome-keyring-daemon.socket",
+        "is-enabled gnome-keyring-daemon.service",
+        "mask --runtime gnome-keyring-daemon.service",
+        "daemon-reload",
+        "start gnome-keyring-daemon.socket",
+        "start gnome-keyring-daemon.service"
+      ],
+      "detail": "The proposed patch aborts before repair and removes only temporary masks created by this migration."
+    },
+    {
+      "candidate": "dec-03-proposed-patch",
+      "name": "socket-mask-failure-rolls-back-service",
+      "status": "PASS",
+      "summary": "Check fail-closed mask handling in the proposed discussion patch.",
+      "events": [
+        "systemctl --user show-environment",
+        "is-active gnome-keyring-daemon.service",
+        "is-active gnome-keyring-daemon.socket",
+        "is-enabled gnome-keyring-daemon.service",
+        "mask --runtime gnome-keyring-daemon.service",
+        "is-enabled gnome-keyring-daemon.socket",
+        "mask --runtime gnome-keyring-daemon.socket",
+        "unmask --runtime gnome-keyring-daemon.service",
+        "remove runtime mask file gnome-keyring-daemon.service",
+        "daemon-reload",
+        "start gnome-keyring-daemon.socket",
+        "start gnome-keyring-daemon.service"
+      ],
+      "detail": "The proposed patch aborts before repair and removes only temporary masks created by this migration."
+    },
+    {
+      "candidate": "dec-03-proposed-patch",
+      "name": "preexisting-runtime-mask",
+      "status": "REVIEW",
+      "summary": "Check handling of an administrator-created service masked-runtime state.",
+      "events": [
+        "systemctl --user show-environment",
+        "is-active gnome-keyring-daemon.service",
+        "is-active gnome-keyring-daemon.socket",
+        "is-enabled gnome-keyring-daemon.service",
+        "mask --runtime gnome-keyring-daemon.service",
+        "daemon-reload",
+        "start gnome-keyring-daemon.socket"
+      ],
+      "detail": "The proposed patch tries to create a runtime mask when is-enabled reports masked-runtime. With an existing runtime mask path, the operation is expected to fail closed and skip repair, but the patch does not explicitly recognize that state. Confirm exact behavior with a disposable user manager."
+    },
+    {
+      "candidate": "dec-03-proposed-patch",
+      "name": "preexisting-runtime-mask-socket",
+      "status": "REVIEW",
+      "summary": "Check handling of an administrator-created socket masked-runtime state after service masking.",
+      "events": [
+        "systemctl --user show-environment",
+        "is-active gnome-keyring-daemon.service",
+        "is-active gnome-keyring-daemon.socket",
+        "is-enabled gnome-keyring-daemon.service",
+        "mask --runtime gnome-keyring-daemon.service",
+        "is-enabled gnome-keyring-daemon.socket",
+        "mask --runtime gnome-keyring-daemon.socket",
+        "unmask --runtime gnome-keyring-daemon.service",
+        "remove runtime mask file gnome-keyring-daemon.service",
+        "daemon-reload",
+        "start gnome-keyring-daemon.service"
+      ],
+      "detail": "The proposed patch preserves the pre-existing socket runtime mask and rolls back the service mask created earlier in the sequence. Confirm the intended handling with maintainers and a disposable user manager."
+    },
+    {
+      "candidate": "dec-03-proposed-patch",
+      "name": "manager-unavailable",
+      "status": "REVIEW",
+      "summary": "Check behavior when the per-user systemd manager cannot be queried.",
+      "events": [
+        "systemctl --user show-environment",
+        "omarchy-keyring-repair"
+      ],
+      "detail": "The discussion patch retains the outer show-environment conditional and proceeds to repair when that query fails. Confirm whether that fallback is safe in the target login/session lifecycle."
+    },
+    {
+      "candidate": "dec-03-proposed-patch",
+      "name": "stop-failure-cleanup",
+      "status": "PASS",
+      "summary": "Check abort and cleanup when stopping units fails.",
+      "events": [
+        "systemctl --user show-environment",
+        "is-active gnome-keyring-daemon.service",
+        "is-active gnome-keyring-daemon.socket",
+        "is-enabled gnome-keyring-daemon.service",
+        "mask --runtime gnome-keyring-daemon.service",
+        "is-enabled gnome-keyring-daemon.socket",
+        "mask --runtime gnome-keyring-daemon.socket",
+        "stop gnome-keyring-daemon.service gnome-keyring-daemon.socket",
+        "unmask --runtime gnome-keyring-daemon.service",
+        "remove runtime mask file gnome-keyring-daemon.service",
+        "unmask --runtime gnome-keyring-daemon.socket",
+        "remove runtime mask file gnome-keyring-daemon.socket",
+        "daemon-reload",
+        "start gnome-keyring-daemon.socket",
+        "start gnome-keyring-daemon.service"
+      ],
+      "detail": "The stop failure aborts before repair and removes newly created temporary masks."
+    },
+    {
+      "candidate": "dec-03-proposed-patch",
+      "name": "repair-failure-cleanup",
+      "status": "PASS",
+      "summary": "Check cleanup after the repair helper fails.",
+      "events": [
+        "systemctl --user show-environment",
+        "is-active gnome-keyring-daemon.service",
+        "is-active gnome-keyring-daemon.socket",
+        "is-enabled gnome-keyring-daemon.service",
+        "mask --runtime gnome-keyring-daemon.service",
+        "is-enabled gnome-keyring-daemon.socket",
+        "mask --runtime gnome-keyring-daemon.socket",
+        "stop gnome-keyring-daemon.service gnome-keyring-daemon.socket",
+        "omarchy-keyring-repair",
+        "unmask --runtime gnome-keyring-daemon.service",
+        "remove runtime mask file gnome-keyring-daemon.service",
+        "unmask --runtime gnome-keyring-daemon.socket",
+        "remove runtime mask file gnome-keyring-daemon.socket",
+        "daemon-reload",
+        "start gnome-keyring-daemon.socket",
+        "start gnome-keyring-daemon.service"
+      ],
+      "detail": "Cleanup ran after the repair command returned an error."
+    },
+    {
+      "candidate": "dec-03-proposed-patch",
+      "name": "unmask-fallback",
+      "status": "REVIEW",
+      "summary": "Check the discussion patch's unmask plus direct runtime-mask-file fallback.",
+      "events": [
+        "systemctl --user show-environment",
+        "is-active gnome-keyring-daemon.service",
+        "is-active gnome-keyring-daemon.socket",
+        "is-enabled gnome-keyring-daemon.service",
+        "mask --runtime gnome-keyring-daemon.service",
+        "is-enabled gnome-keyring-daemon.socket",
+        "mask --runtime gnome-keyring-daemon.socket",
+        "stop gnome-keyring-daemon.service gnome-keyring-daemon.socket",
+        "omarchy-keyring-repair",
+        "unmask --runtime gnome-keyring-daemon.service",
+        "remove runtime mask file gnome-keyring-daemon.service",
+        "unmask --runtime gnome-keyring-daemon.socket",
+        "remove runtime mask file gnome-keyring-daemon.socket",
+        "daemon-reload",
+        "start gnome-keyring-daemon.socket",
+        "start gnome-keyring-daemon.service"
+      ],
+      "detail": "The model records a direct file-removal fallback after unmask failure. Only a shell fixture and disposable user manager can validate the real path and systemd reload semantics."
+    },
+    {
+      "candidate": "dec-03-proposed-patch",
+      "name": "successful-path-cleanup",
+      "status": "PASS",
+      "summary": "Check normal repair and restoration of previously active units.",
+      "events": [
+        "systemctl --user show-environment",
+        "is-active gnome-keyring-daemon.service",
+        "is-active gnome-keyring-daemon.socket",
+        "is-enabled gnome-keyring-daemon.service",
+        "mask --runtime gnome-keyring-daemon.service",
+        "is-enabled gnome-keyring-daemon.socket",
+        "mask --runtime gnome-keyring-daemon.socket",
+        "stop gnome-keyring-daemon.service gnome-keyring-daemon.socket",
+        "omarchy-keyring-repair",
+        "unmask --runtime gnome-keyring-daemon.service",
+        "remove runtime mask file gnome-keyring-daemon.service",
+        "unmask --runtime gnome-keyring-daemon.socket",
+        "remove runtime mask file gnome-keyring-daemon.socket",
+        "daemon-reload",
+        "start gnome-keyring-daemon.socket",
+        "start gnome-keyring-daemon.service"
+      ],
+      "detail": "Repair ran on the success path, temporary masks were cleaned up, and previously active units were restarted in the model."
+    }
+  ],
+  "passed": 6,
+  "review_required": 7,
+  "failed": 2,
+  "conclusion": "The modeled PR branch snapshot has one or more failed safety invariants. The proposed discussion patch is evaluated separately; neither result is live-systemd verification.",
+  "safety": [
+    "This command runs deterministic Go models only; it does not execute systemctl or a migration shell script.",
+    "PR branch snapshot behavior and the December 3 discussion patch are reported separately.",
+    "The model is not proof of behavior on a live systemd user manager; use `stufy audit --integration` for a fake-systemctl shell fixture test.",
+    "No real keyring files, credentials, passwords, or tokens are read or modified."
+  ]
+}

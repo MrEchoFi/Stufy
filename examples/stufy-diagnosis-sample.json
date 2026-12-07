@@ -1,0 +1,61 @@
+{
+  "generated_at": "2026-12-07T09:57:37.886991681Z",
+  "tool_version": "0.2.3",
+  "platform": "linux/amd64",
+  "distribution": "Debian GNU/Linux 13 (trixie)",
+  "keyring_location": "~/.local/share/keyrings",
+  "files": [],
+  "journal_status": "unavailable",
+  "journal_scopes": [
+    {
+      "boot": "current",
+      "status": "unavailable",
+      "parse_mode": "",
+      "lines_read": 0,
+      "entries_read": 0,
+      "records_scanned": 0,
+      "malformed_records": 0,
+      "oversized_records": 0,
+      "messages_unavailable": 0,
+      "limit": 5000,
+      "limit_reached": false,
+      "error_code": "no-journal-data"
+    },
+    {
+      "boot": "previous",
+      "status": "unavailable",
+      "parse_mode": "",
+      "lines_read": 0,
+      "entries_read": 0,
+      "records_scanned": 0,
+      "malformed_records": 0,
+      "oversized_records": 0,
+      "messages_unavailable": 0,
+      "limit": 5000,
+      "limit_reached": false,
+      "error_code": "no-journal-data"
+    }
+  ],
+  "journal_signals": [],
+  "findings": [
+    {
+      "id": "KEYRING_DIRECTORY_MISSING",
+      "severity": "medium",
+      "confidence": "high",
+      "status": "confirmed",
+      "title": "GNOME Keyring directory does not exist",
+      "details": "The expected per-user keyring directory is absent.",
+      "evidence": [
+        "Expected location: ~/.local/share/keyrings"
+      ],
+      "remediation": "Do not create a replacement keyring blindly. First confirm whether this account is expected to use GNOME Keyring and whether its data directory was moved."
+    }
+  ],
+  "summary": {
+    "files_inspected": 0,
+    "errors": 0,
+    "warnings": 1,
+    "informational": 0,
+    "overall": "review-recommended"
+  }
+}

@@ -1,0 +1,86 @@
+name: test
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23.x'
+          cache: true
+      - name: Format check
+        run: test -z "$(gofmt -l .)"
+      - name: Unit and shell-fixture tests
+        run: go test -count=1 ./...
+      - name: Race tests
+        run: go test -race -count=1 ./...
+      - name: Static analysis
+        run: go vet ./...
+      - name: Build and CLI smoke tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          go build -trimpath -o build/stufy .
+          ./build/stufy version
+          ./build/stufy help > help.txt
+          grep -Fq '▄█████' help.txt
+          grep -Fq 'github.com/MrEchoFi' help.txt
+          tmp_home=$(mktemp -d)
+          ./build/stufy diagnose --home "$tmp_home" --json > diagnosis.json
+          rm -rf "$tmp_home"
+          python3 - <<'PY'
+          import json
+          with open('diagnosis.json', encoding='utf-8') as f:
+              data = json.load(f)
+          assert data['tool_version'] == '0.2.3'
+          assert len(data['journal_scopes']) == 2
+          for scope in data['journal_scopes']:
+              assert 'malformed_records' in scope
+              assert 'oversized_records' in scope
+              assert 'records_scanned' in scope
+          PY
+          ./build/stufy poc --json > poc.json
+          python3 - <<'PY'
+          import json
+          with open('poc.json', encoding='utf-8') as f:
+              data = json.load(f)
+          assert data.get('verified') is True, data
+          PY
+          set +e
+          ./build/stufy audit --json > audit.json
+          audit_status=$?
+          set -e
+          # Exit 1 is expected because the pinned PR-head fixture intentionally
+          # exposes failed-mask behavior; the JSON report must still be valid.
+          test "$audit_status" -eq 1
+          python3 - <<'PY'
+          import json
+          with open('audit.json', encoding='utf-8') as f:
+              data = json.load(f)
+          assert data['version'] == '0.2.3'
+          assert data['pr_head_blob_sha']
+          assert data['pr_head_fixture_sha256']
+          assert data['patch_fixture_sha256']
+          assert data['failed'] > 0
+          PY
+          set +e
+          ./build/stufy audit --integration --json > audit-integration.json
+          integration_status=$?
+          set -e
+          test "$integration_status" -eq 1
+          python3 - <<'PY'
+          import json
+          with open('audit-integration.json', encoding='utf-8') as f:
+              data = json.load(f)
+          assert data['version'] == '0.2.3'
+          assert len(data['scenarios']) == 24
+          PY
