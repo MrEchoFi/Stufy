@@ -34,6 +34,7 @@ Release](https://img.shields.io/github/v/release/MrEchoFi/Stufy?display_name=tag
 -   [Troubleshooting](#troubleshooting)
 -   [Development and testing](#development-and-testing)
 -   [Limitations](#limitations)
+-   [Upstream Validation and Recognition](#upstream-validation-and-recognition)
 -   [Contributing](#contributing)
 -   [Author](#author)
 
@@ -513,6 +514,23 @@ universal keyring repair utility or a formal verification system.
     validation.
 
 ------------------------------------------------------------------------
+
+## Upstream Validation and Recognition
+
+Stufy has been used for independent diagnostic and migration-safety validation related to [Omarchy PR #16626](https://github.com/omacom/omarchy/pull/16626), which addresses GNOME Keyring multiline-secret corruption.
+
+During this investigation:
+
+- The issue was independently reproduced on Omarchy 4.0.6.
+- Stufy was used to exercise synthetic systemd service and socket masking-failure scenarios.
+- The pinned migration implementation reproduced the masking failure cases in the isolated fixtures.
+- The proposed masking fix passed the corresponding injected failure cases.
+
+The Omarchy maintainer, [@sattary](https://github.com/sattary), publicly acknowledged the independent reproduction and Stufy validation in the [PR discussion](https://github.com/omacom/omarchy/pull/16626#issuecomment-7481035385).
+
+The resulting upstream masking fix was committed in [517ba7b](https://github.com/omacom/omarchy/commit/517ba7b96bac7ec7c7fe2dc294c3a111fa4ece53).
+
+**Scope and attribution:** Stufy is an independent community tool, not an official Omarchy component. Its migration fixtures use fake systemd commands and do not replace real-systemd VM testing. The upstream implementation was authored by the Omarchy maintainer.
 
 ## Contributing
 
