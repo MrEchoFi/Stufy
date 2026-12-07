@@ -110,26 +110,27 @@ sockets.
 
 ## Demo video
 
-The short screen recording below demonstrates Stufy's terminal workflow,
+The short screen recording & screenshot of TUI, below demonstrates Stufy's terminal workflow,
 including launching the application, checking its version, viewing the
 help output, and opening the interactive interface.
 
-**Add the supplied recording to your repository at:**
+**Screen Record:**
 
-``` text
-stufy_screcord.mp4
-```
 
-Then the video can be opened from this README:
+https://github.com/user-attachments/assets/5adcc00a-abd9-496c-b4aa-331656d93b73
 
-```{=html}
-<video src="stufy_screcord.mp4" controls width="100%">
-```
-```{=html}
-</video>
-```
-If your Git hosting interface does not render the player, use the
+
+
+
+If Git hosting interface does not render the player, use the
 [direct demo video link](stufy_screcord.mp4).
+
+**TUI Interface**
+
+
+<img width="1404" height="638" alt="TUI_Stufy" src="https://github.com/user-attachments/assets/d6e3b667-52b0-44dd-abf0-7335346605db" />
+
+
 
 ------------------------------------------------------------------------
 
