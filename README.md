@@ -1,153 +1,547 @@
 # Stufy
 
-Author: [github.com/MrEchoFi](https://github.com/MrEchoFi)
+**Linux Keyring Integrity & Systemd Migration-Safety TUI**
 
-**Stufy is a Go-based Linux AppSec TUI and CLI for GNOME Keyring integrity diagnostics, journal evidence inspection, and systemd migration-safety auditing.**
+Stufy is an open-source Linux diagnostic tool written in Go. It helps
+you inspect GNOME Keyring-related files and journal evidence, understand
+possible keyring configuration problems, and review the safety of
+selected systemd migration workflows.
 
-Stufy is designed to report observations with explicit scope and limitations. It does not promise zero false positives, infer an unobserved root cause, extract secrets, or modify a user's live keyrings. It uses only the Go standard library.
+It provides an interactive terminal interface as well as command-line
+and JSON output for users who prefer scripts or structured reports.
 
-> **Safety contract:** `diagnose` is read-only. `poc` repairs only generated synthetic data. `audit` compares pinned migration fixtures and runs them only with a fake `systemctl`, `rm`, and recovery command in a temporary directory. `audit --systemd` makes read-only queries to the current user's real systemd manager. No live keyring repair or real migration execution is included.
+> **Important:** Stufy is a diagnostic and auditing tool. It does not
+> automatically repair your real keyrings. Its proof-of-concept (PoC)
+> operates on generated synthetic data, not your live keyring files.
 
-## Release v0.2.3
+[![Latest
+Release](https://img.shields.io/github/v/release/MrEchoFi/Stufy?display_name=tag)](https://github.com/MrEchoFi/Stufy/releases)
+[![License](https://img.shields.io/github/license/MrEchoFi/Stufy)](https://github.com/MrEchoFi/Stufy)
 
-### What changed
+------------------------------------------------------------------------
 
-- Journal inspection parses `journalctl -o json` as newline-delimited JSON, continues after malformed records, and reports valid/malformed record counts and bounded line-number samples.
-- Journal output is memory-bounded (32 MiB per boot, 8 MiB per JSON line, 1 MiB for boot-list probing); truncated output is rejected rather than treated as healthy.
-- Journal reports distinguish complete, partial, parse-error, inaccessible and unavailable coverage, and count records whose `MESSAGE` field cannot be classified.
-- Journal probing validates that `journalctl --list-boots` produced a boot row. A response such as `No journal files were found` is reported as unavailable, not as an empty/healthy journal.
-- Recognizes the three GNOME Keyring/PAM message signatures relevant to the reported Omarchy scenario and reports counts without raw log messages or file paths.
-- Uses no-follow file opens for keyring files and the default alias, refuses to traverse a symlinked keyring directory, applies file-size limits, and emits no secret values.
-- Separates the actual inspected Omarchy PR #16626 branch snapshot from the December 3 discussion patch. The branch snapshot and patch are different artifacts and are never conflated.
-- Adds source provenance: pinned repository reference, upstream Git blob SHA, local fixture SHA-256 values, and notes explaining that the shell fixtures are reduced/reconstructed test artifacts rather than byte-identical upstream files.
-- Adds shell-fixture integration tests that execute the migration scripts with fake commands in a temporary home/runtime directory. The fake systemd backend cannot call the host systemd manager.
-- Adds a live, read-only user-systemd inspector (`stufy audit --systemd`) that records only unit state strings. It discards `show-environment` output.
-- Adds cases for pre-existing persistent/runtime masks, manager unavailability, repair failures, restart failures, cleanup failures and the successful path.
-- Writes JSON reports atomically with mode `0600`, replacing a report-path symlink rather than writing through it.
-- Retains the Stufy ASCII logo and `github.com/MrEchoFi` attribution in CLI help and the TUI.
+## Contents
 
-### Features
+-   [Why Stufy?](#why-stufy)
+-   [What Stufy can do](#what-stufy-can-do)
+-   [Demo video](#demo-video)
+-   [Installation](#installation)
+-   [Quick start](#quick-start)
+-   [Commands](#commands)
+-   [Understanding the results](#understanding-the-results)
+-   [Safety and privacy](#safety-and-privacy)
+-   [System requirements](#system-requirements)
+-   [Troubleshooting](#troubleshooting)
+-   [Development and testing](#development-and-testing)
+-   [Limitations](#limitations)
+-   [Contributing](#contributing)
+-   [Author](#author)
 
-- Interactive terminal UI and CLI.
-- Read-only GNOME Keyring metadata inspection: default alias, file names, sizes, permissions, format signatures, symlink handling and case-only filename collisions.
-- Plaintext key-file syntax checks and line-number evidence for bare lines, including lines following a `secret=` property.
-- Sanitized journal matching for:
-  - `keyring was in an invalid or unrecognized format`
-  - `gkr-pam: no password is available for user`
-  - `gkr-pam: couldn't unlock the login keyring`
-- Current and previous boot journal scope, with an explicit 5,000-entry limit per boot, parser accounting, and sanitization.
-- Synthetic corruption-and-repair PoC using generated data and a separate output file.
-- In-memory model comparison and shell-fixture migration audit for Omarchy PR #16626.
-- Read-only live user-systemd unit-state inspection.
-- JSON reports with restrictive file permissions.
-- Linux amd64 and arm64 release builds.
+------------------------------------------------------------------------
+
+## Why Stufy?
+
+Linux keyring problems can be confusing. A login prompt, an unreadable
+keyring file, or a journal message may have several possible
+explanations. Systemd migration scripts can also fail in ways that are
+difficult to reproduce safely.
+
+Stufy brings useful checks into one terminal application:
+
+-   Inspect keyring-related files without printing secret values.
+-   Identify suspicious file-format and filename-casing conditions.
+-   Review relevant GNOME Keyring and PAM journal messages.
+-   See whether journal inspection was complete or limited.
+-   Exercise selected migration-safety scenarios in isolated test
+    fixtures.
+-   Export structured JSON or a human-readable report.
+
+Stufy is designed to make evidence easier to understand. It
+distinguishes observed findings from possible explanations instead of
+claiming that every warning proves a particular root cause.
+
+## What Stufy can do
+
+### Keyring diagnostics
+
+The `diagnose` command performs read-only checks that can include:
+
+-   Keyring file candidates and their detected formats.
+-   Basic file and permission information.
+-   The default keyring alias and related filename-casing conditions.
+-   Relevant GNOME Keyring and PAM messages from the system journal.
+-   Journal parsing statistics, including malformed or oversized
+    records.
+-   An indication when the available journal inspection is partial or
+    unavailable.
+
+Stufy does not display keyring passwords, secret values, or stored item
+contents in its diagnostic output.
+
+### Synthetic proof of concept
+
+The `poc` command demonstrates selected parser and diagnostic behavior
+using generated synthetic data. It is intended for learning and
+reproducible testing.
+
+It does **not** attempt to repair, rewrite, or otherwise modify a real
+GNOME Keyring.
+
+### Systemd migration-safety audit
+
+The `audit` command evaluates selected systemd migration behavior. Its
+integration fixtures use temporary test environments and fake
+`systemctl` commands to exercise scenarios such as:
+
+-   Service or socket masking failures.
+-   Cleanup and restoration paths.
+-   Runtime-mask handling.
+-   Restart and manager-availability outcomes.
+
+The integration audit can compare a pinned upstream migration snapshot
+with a separately reconstructed discussion patch. A reconstructed
+discussion patch is not the same thing as an upstream merged commit.
+
+The `--systemd` mode performs read-only queries against the current
+user's systemd manager. It does not apply changes to services or
+sockets.
+
+------------------------------------------------------------------------
+
+## Demo video
+
+The short screen recording below demonstrates Stufy's terminal workflow,
+including launching the application, checking its version, viewing the
+help output, and opening the interactive interface.
+
+**Add the supplied recording to your repository at:**
+
+``` text
+stufy_screcord.mp4
+```
+
+Then the video can be opened from this README:
+
+```{=html}
+<video src="stufy_screcord.mp4" controls width="100%">
+```
+```{=html}
+</video>
+```
+If your Git hosting interface does not render the player, use the
+[direct demo video link](stufy_screcord.mp4).
+
+------------------------------------------------------------------------
+
+## Installation
+
+### Option 1: Download a prebuilt Linux binary
+
+Prebuilt binaries are published on the [Stufy Releases
+page](https://github.com/MrEchoFi/Stufy/releases).
+
+  Linux architecture   Release asset
+  -------------------- ----------------------------
+  x86_64 / AMD64       `stufy-v0.2.3-linux-amd64`
+  ARM64 / AArch64      `stufy-v0.2.3-linux-arm64`
+
+#### Install automatically (recommended)
+
+This script detects your CPU architecture, downloads the matching v0.2.3
+binary, and installs it in `~/.local/bin`. It does not require root
+privileges.
+
+``` bash
+set -eu
+
+VERSION="v0.2.3"
+REPO="MrEchoFi/Stufy"
+
+case "$(uname -m)" in
+  x86_64|amd64)
+    ARCH="amd64"
+    ;;
+  aarch64|arm64)
+    ARCH="arm64"
+    ;;
+  *)
+    echo "Unsupported architecture: $(uname -m)"
+    exit 1
+    ;;
+esac
+
+ASSET="stufy-${VERSION}-linux-${ARCH}"
+URL="https://github.com/${REPO}/releases/download/${VERSION}/${ASSET}"
+INSTALL_DIR="${HOME}/.local/bin"
+
+mkdir -p "$INSTALL_DIR"
+curl -fL "$URL" -o "${INSTALL_DIR}/stufy"
+chmod 755 "${INSTALL_DIR}/stufy"
+
+echo "Stufy installed to ${INSTALL_DIR}/stufy"
+"${INSTALL_DIR}/stufy" version
+```
+
+If `stufy` is not found when you open a new terminal, make sure
+`~/.local/bin` is on your `PATH`. For Bash or Zsh, you can add this line
+to your shell startup file:
+
+``` bash
+export PATH="$HOME/.local/bin:$PATH"
+```
+
+Then reload your shell configuration or open a new terminal.
+
+#### Install manually
+
+1.  Open the [Releases
+    page](https://github.com/MrEchoFi/Stufy/releases).
+2.  Download the binary matching your architecture.
+3.  Open a terminal in the download directory.
+4.  Make the binary executable and run it.
+
+Example for x86_64:
+
+``` bash
+chmod +x stufy-v0.2.3-linux-amd64
+./stufy-v0.2.3-linux-amd64 version
+```
+
+Example for ARM64:
+
+``` bash
+chmod +x stufy-v0.2.3-linux-arm64
+./stufy-v0.2.3-linux-arm64 version
+```
+
+### Option 2: Run without installing
+
+You can run the downloaded binary directly from its current directory:
+
+``` bash
+chmod +x ./stufy-v0.2.3-linux-amd64
+./stufy-v0.2.3-linux-amd64
+```
+
+Choose the ARM64 filename instead if you are using an ARM64 system.
+
+------------------------------------------------------------------------
+
+## Quick start
+
+Once Stufy is installed, open a terminal and run:
+
+``` bash
+stufy
+```
+
+This opens the interactive terminal interface.
+
+For a first diagnostic, run:
+
+``` bash
+stufy diagnose
+```
+
+To check the installed version:
+
+``` bash
+stufy version
+```
+
+To see the built-in help:
+
+``` bash
+stufy help
+```
+
+### A simple first-use workflow
+
+1.  Run `stufy` to open the interactive interface.
+2.  Choose the diagnostic option to inspect keyring-related evidence.
+3.  Review any findings and their evidence carefully.
+4.  If you need machine-readable output, run `stufy diagnose --json`.
+5.  If you are reviewing migration behavior, use `stufy audit` and read
+    its scope and limitations before interpreting the results.
+
+------------------------------------------------------------------------
 
 ## Commands
 
-```bash
-stufy                  # Open the interactive TUI
-stufy help              # Show the logo, command help and author profile
-stufy version           # Print the version
+  -----------------------------------------------------------------------
+  Command                             Description
+  ----------------------------------- -----------------------------------
+  `stufy`                             Open the interactive terminal
+                                      interface.
 
-stufy diagnose          # Read-only keyring and journal diagnosis
-stufy diagnose --json   # Sanitized JSON diagnosis
-stufy diagnose --report stufy-diagnosis.json
+  `stufy help`                        Display command help and safety
+                                      notes.
 
-stufy poc               # Synthetic corruption/repair PoC
-stufy poc --keep        # Keep generated fixtures under ./artifacts
-stufy poc --json        # JSON PoC result
+  `stufy version`                     Display the installed version.
 
-stufy audit             # Compare in-memory PR-head and proposed-patch models
+  `stufy diagnose`                    Run read-only keyring and journal
+                                      diagnostics.
+
+  `stufy diagnose --json`             Print diagnostic results as JSON.
+
+  `stufy poc`                         Run the synthetic proof-of-concept
+                                      demonstration.
+
+  `stufy poc --keep`                  Keep the generated synthetic PoC
+                                      workspace for inspection.
+
+  `stufy audit`                       Run the migration-safety audit.
+
+  `stufy audit --json`                Print audit results as JSON.
+
+  `stufy audit --report`              Generate a human-readable audit
+                                      report.
+
+  `stufy audit --integration`         Run isolated migration integration
+                                      fixtures using fake systemd
+                                      commands.
+
+  `stufy audit --systemd`             Perform read-only checks against
+                                      the current user's systemd manager.
+  -----------------------------------------------------------------------
+
+Run `stufy help` on your installed version for the authoritative list of
+available commands and options.
+
+### JSON output
+
+Use JSON output when you want to save results, process them with another
+tool, or inspect fields in a structured format.
+
+``` bash
+stufy diagnose --json
 stufy audit --json
-stufy audit --integration        # Execute reduced shell fixtures using fake commands
-stufy audit --integration --json
-stufy audit --systemd             # Read-only live user-systemd unit status
-stufy audit --systemd --json
-stufy audit --report audit.json   # Atomic JSON report, mode 0600
 ```
 
-`audit --integration` and `audit` can return exit status `1` when a scenario is classified `FAIL`. For the PR-head fixture this is an expected audit finding: the inspected source snapshot ignores a failed runtime-mask operation and can still invoke the recovery helper. It is not a Go build or test failure. The December 3 proposed discussion patch is reported separately.
+You can redirect the output to a file:
 
-## Diagnosis behavior and accuracy
+``` bash
+stufy diagnose --json > stufy-diagnosis.json
+stufy audit --json > stufy-audit.json
+```
 
-Stufy recognizes the GNOME Keyring binary header and a plaintext key-file candidate beginning with `[keyring]`. It does not decrypt binary keyrings, validate their passwords, or establish whether any saved item is recoverable. Plaintext syntax analysis reports line numbers and whether malformed lines appear after a `secret=` property; this is consistent with malformed multiline secret data, but does not prove which application wrote it.
+Review reports before sharing them. Although Stufy is designed not to
+emit secret values, diagnostic output can still reveal local paths,
+usernames, host details, and system configuration.
 
-The journal reader:
+------------------------------------------------------------------------
 
-1. Locates `journalctl` and probes `journalctl --list-boots --no-pager`.
-2. Verifies that the boot listing includes a numeric boot-index row; no journal files or no boot rows are classified as unavailable.
-3. Reads at most the most recent 5,000 entries from boot `0` and boot `-1` as JSON while requesting `MESSAGE`; journalctl may still include mandatory cursor/timestamp/boot metadata. Stufy decodes only `MESSAGE` and discards the other fields.
-4. Counts the supported signatures without retaining or outputting raw messages.
-5. Reports `inspected`, `partial`, `inaccessible-or-error`, or `unavailable` and gives each scope its own status and error code.
+## Understanding the results
 
-A missing journal, insufficient permissions, a missing previous boot, rotated logs, the record limit, or unsupported `journalctl` options can limit coverage. **No matching signature is not proof that the system is healthy.** See [journal evidence semantics](docs/EVIDENCE-AND-JOURNAL.md) and the [journal parser regression plan](docs/JOURNAL-REGRESSION-TESTS.md).
+Stufy reports evidence and status information. Interpret findings in
+context.
 
-## Migration audit: provenance and scope
+-   **Finding:** A condition Stufy observed and considers relevant to
+    the diagnostic or audit.
+-   **Evidence:** The file metadata, parser result, journal signature,
+    or test outcome supporting a finding.
+-   **Partial journal coverage:** Stufy could not inspect the complete
+    requested journal range, for example because a configured record
+    limit was reached.
+-   **Review:** A scenario that deserves manual review or additional
+    validation. It is not automatically proof of a defect.
+-   **Pass / Fail:** The outcome of a specific test fixture or check,
+    not a guarantee about every possible real-system state.
 
-Stufy evaluates two distinct artifacts related to Omarchy PR #16626:
+A journal message is evidence that a message was logged; it does not, by
+itself, prove the underlying cause. Likewise, an audit result from a
+fake-command fixture should not be treated as a real-systemd integration
+test.
 
-1. **PR-head snapshot:** `sattary/omarchy`, commit `91ff3e397b19f5a1a0581ea5bf07df4a8a3b1921`, file `migrations/1795886619.sh`, upstream Git blob SHA `179fcb98197782b4c6fb3956037b0d5ff1845a24`.
-2. **December 3 proposed patch:** a discussion comment on PR #16626 (`issuecomment-7377550510`), not a merged commit and not proof of the current PR branch implementation.
+------------------------------------------------------------------------
 
-Stufy embeds reduced/reconstructed shell fixtures that preserve the relevant control flow. The SHA-256 values in the report identify those local fixtures; they are **not** the upstream Git blob SHA and do not claim byte-for-byte source identity. The report prints the pinned upstream URL and both fixture hashes.
+## Safety and privacy
 
-- `stufy audit` runs deterministic Go behavioral models.
-- `stufy audit --integration` executes the embedded Bash fixtures in temporary directories. Fake `systemctl`, `rm`, and `omarchy-keyring-repair` commands are placed first in a minimal child `PATH`. The real host systemd manager and keyring directory are not accessed.
-- `stufy audit --systemd` queries the current user's real systemd manager using only `show-environment`, `is-active`, and `is-enabled`. Environment values are discarded; no unit state is changed. This is observation, not migration validation.
+Stufy is designed to favor inspection over modification.
 
-The shell-fixture audit is **not** a real-systemd VM integration test. A maintainer/contributor must run the current migration in a disposable VM before treating runtime behavior as established. See [migration audit details](docs/MIGRATION-AUDIT.md) and [systemd testing boundaries](docs/SYSTEMD-AUDIT.md).
+  -----------------------------------------------------------------------
+  Area                                Behavior
+  ----------------------------------- -----------------------------------
+  Live keyring diagnostics            Read-only.
 
-## Evidence statuses
+  Secret values                       Not intentionally displayed in
+                                      diagnostic output.
 
-- **PASS:** the stated invariant held in the named model or fake-command shell fixture.
-- **REVIEW:** the outcome needs maintainer judgment or a real-systemd VM test. It is not a confirmed vulnerability.
-- **FAIL:** the named fixture violated the stated invariant.
-- **Confirmed observation:** a property was directly observed (for example, a keyring-looking text file contains bare lines).
-- **Inconclusive:** the tool lacks enough evidence or cannot inspect the target safely.
+  Synthetic PoC                       Uses generated test data; does not
+                                      repair live keyrings.
 
-A PASS in a fake backend does not certify the actual systemd manager, distro packaging, or a live user's keyring.
+  Integration audit                   Uses isolated fixtures and fake
+                                      `systemctl` commands.
 
-## Build and test
+  Systemd inspection                  `audit --systemd` performs
+                                      read-only queries.
 
-Requirements: Go 1.23+, Bash, Linux for the full diagnostic and shell-fixture paths.
+  Automatic repair                    Not provided.
+  -----------------------------------------------------------------------
 
-```bash
-gofmt -w .
-go test -count=1 ./...
-go test -race -count=1 ./...
+### Before sharing diagnostic output
+
+Diagnostic reports may contain information about your machine, such as
+usernames, filesystem paths, hostnames, package versions, and service
+state.
+
+Before posting output publicly:
+
+-   Review it for personal or environment-specific information.
+-   Redact usernames, private paths, hostnames, and other identifying
+    details where appropriate.
+-   Never upload your actual keyring files or share keyring passwords.
+-   Share only the diagnostic output needed to explain the issue.
+
+**Do not delete, rename, overwrite, or manually edit keyring files based
+only on a Stufy finding.** Make a backup and understand the recovery
+procedure before making changes to a real keyring.
+
+------------------------------------------------------------------------
+
+## System requirements
+
+-   Linux.
+-   A supported prebuilt architecture: x86_64 (AMD64) or ARM64
+    (AArch64).
+-   A terminal emulator.
+-   `curl` for the automatic installation method.
+-   GNOME Keyring and systemd are relevant to the checks that inspect
+    those components; available findings depend on the host environment
+    and journal permissions.
+
+The prebuilt binaries do not require you to install Go just to run
+Stufy.
+
+------------------------------------------------------------------------
+
+## Troubleshooting
+
+### `stufy: command not found`
+
+Check that the binary is installed and executable:
+
+``` bash
+ls -l "$HOME/.local/bin/stufy"
+```
+
+Check whether the install directory is on your `PATH`:
+
+``` bash
+printf '%s\n' "$PATH"
+```
+
+If necessary, add `~/.local/bin` to your shell's `PATH` as described in
+the installation section.
+
+### `Permission denied`
+
+Make the downloaded binary executable:
+
+``` bash
+chmod +x "$HOME/.local/bin/stufy"
+```
+
+### `Exec format error`
+
+You may have downloaded a binary for a different CPU architecture. Check
+your architecture:
+
+``` bash
+uname -m
+```
+
+Download the matching AMD64 or ARM64 release asset.
+
+### Journal results are incomplete or unavailable
+
+Journal access depends on the host's journal configuration, permissions,
+and the limits applied by Stufy. A partial result means the report
+should not be interpreted as a complete history. Review the coverage
+information in the output.
+
+------------------------------------------------------------------------
+
+## Development and testing
+
+Stufy is written in Go.
+
+To work on the source code, install a compatible Go toolchain, clone the
+repository, and run the project checks:
+
+``` bash
+git clone https://github.com/MrEchoFi/Stufy.git
+cd Stufy
+
+go test ./...
 go vet ./...
-go build -trimpath -o build/stufy .
 ```
 
-Cross-build release binaries:
+For additional race detection:
 
-```bash
-GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o dist/stufy-linux-amd64 .
-GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o dist/stufy-linux-arm64 .
+``` bash
+go test -race ./...
 ```
 
-No external Go modules are required. See [contribution and testing instructions](CONTRIBUTING.md).
+The project's tests include parser and diagnostic tests, plus isolated
+shell-fixture tests for selected migration behaviors. These fixtures are
+useful for repeatable testing, but they are not a substitute for
+validation in a disposable virtual machine running a real systemd user
+manager.
 
-Sample outputs generated by this release are available in [`examples/`](examples/README.md). Audit examples intentionally contain `FAIL` findings for the pinned PR-head behavior under injected mask failures; these are audit findings, not Stufy test failures.
+Please run the test suite before submitting changes.
 
-## Privacy and safety
+------------------------------------------------------------------------
 
-- Keyring contents and secret values are never included in reports.
-- Raw journal lines, usernames embedded in journal messages, and absolute journal file paths are not exported.
-- Reports can contain keyring file names, sizes, modes, event counts, unit names, and line numbers; review them before publishing.
-- Diagnosis reads the keyring-looking files only; it never writes, renames, deletes or changes their permissions.
-- Symlinks are not followed for the keyring directory, alias, or keyring files.
-- No live repair is included. The synthetic PoC repairs generated files only.
-- `audit --systemd` is read-only. `audit --integration` runs fakes inside a temporary directory.
+## Limitations
 
-## Omarchy contribution context
+Stufy is an evidence-oriented diagnostic and testing tool, not a
+universal keyring repair utility or a formal verification system.
 
-Stufy is intended to provide independent reproduction evidence and regression cases relevant to Omarchy's GNOME Keyring recovery work. Check the current PR head and discussion before submitting anything; coordinate with the existing PR author and avoid duplicate patches. Share only sanitized reports and clearly state which checks were fake-backend, shell-fixture, or real-VM tests.
+-   It does not automatically repair live keyrings.
+-   Journal inspection is bounded; a report may cover only part of the
+    available history.
+-   Findings depend on the files, logs, permissions, and system state
+    visible at inspection time.
+-   Fake-command integration fixtures do not reproduce every behavior of
+    a real systemd manager.
+-   Real-systemd VM integration testing has not been completed for every
+    migration scenario.
+-   A `Review` finding requires human assessment; it should not be
+    interpreted as a confirmed vulnerability or defect without further
+    validation.
 
-- [Omarchy PR #16626](https://github.com/omacom/omarchy/pull/16626)
-- [December 3 proposed mask-failure patch discussion](https://github.com/omacom/omarchy/pull/16626#issuecomment-7377550510)
-- [Pinned PR-head migration source](https://github.com/sattary/omarchy/blob/91ff3e397b19f5a1a0581ea5bf07df4a8a3b1921/migrations/1795886619.sh)
+------------------------------------------------------------------------
 
-## License
+## Contributing
 
-MIT. See [LICENSE](LICENSE).
+Contributions, bug reports, reproducible test cases, and documentation
+improvements are welcome.
+
+Before opening an issue:
+
+1.  Check whether the issue has already been reported.
+2.  Describe your Linux distribution and relevant component versions.
+3.  Include the exact Stufy command you ran.
+4.  Share the relevant sanitized output.
+5.  Explain what you expected and what happened instead.
+
+For security-sensitive reports, avoid posting secrets, keyring files,
+passwords, or unredacted personal system information in a public issue.
+
+------------------------------------------------------------------------
+
+## Author
+
+**MrEchoFi**
+
+-   GitHub: [@MrEchoFi](https://github.com/MrEchoFi)
+-   Project repository:
+    [MrEchoFi/Stufy](https://github.com/MrEchoFi/Stufy)
+-   Releases: [Download
+    Stufy](https://github.com/MrEchoFi/Stufy/releases)
+
+------------------------------------------------------------------------
+
+*Stufy --- inspect the evidence, understand the risk, and keep system
+changes deliberate.*
