@@ -143,8 +143,8 @@ page](https://github.com/MrEchoFi/Stufy/releases).
 
   Linux architecture   Release asset
   -------------------- ----------------------------
-  x86_64 / AMD64       `stufy-v0.2.3-linux-amd64`
-  ARM64 / AArch64      `stufy-v0.2.3-linux-arm64`
+  x86_64 / AMD64       `stufy-linux-amd64`
+  ARM64 / AArch64      `stufy-linux-arm64`
 
 #### Install automatically (recommended)
 
@@ -204,15 +204,15 @@ Then reload your shell configuration or open a new terminal.
 Example for x86_64:
 
 ``` bash
-chmod +x stufy-v0.2.3-linux-amd64
-./stufy-v0.2.3-linux-amd64 version
+chmod +x stufy-linux-amd64
+./stufy-linux-amd64 version
 ```
 
 Example for ARM64:
 
 ``` bash
-chmod +x stufy-v0.2.3-linux-arm64
-./stufy-v0.2.3-linux-arm64 version
+chmod +x stufy-linux-arm64
+./stufy-linux-arm64 version
 ```
 
 ### Option 2: Run without installing
@@ -220,8 +220,8 @@ chmod +x stufy-v0.2.3-linux-arm64
 You can run the downloaded binary directly from its current directory:
 
 ``` bash
-chmod +x ./stufy-v0.2.3-linux-amd64
-./stufy-v0.2.3-linux-amd64
+chmod +x ./stufy-linux-amd64
+./stufy-linux-amd64
 ```
 
 Choose the ARM64 filename instead if you are using an ARM64 system.
